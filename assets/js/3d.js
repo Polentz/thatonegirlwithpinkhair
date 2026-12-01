@@ -105,7 +105,7 @@ const placeClusters = (radii) => {
 
 // --- Cards --------------------------------------------------------------------
 
-// Soft pink glow drawn behind each card, like the 2D box-shadow.
+// Soft pink glow drawn behind each card, like a CSS box-shadow.
 const glowMaterial = (() => {
     const size = 256;
     const canvas = document.createElement("canvas");
@@ -195,12 +195,13 @@ const makeTextLabel = (html, { lineHeight: worldLineHeight = TEXT_LINE_HEIGHT } 
     return label;
 };
 
-// "Read more" drawn like the 2D button (.read-more in style.css): a white pill
+// "Read more" drawn like the site's pill button (.connections-button in
+// style.css): a white pill
 // with a thin pink border and glowing pink text; on hover it fills pink with
 // white text and a softer glow. Both looks are drawn once and crossfaded.
 // Sizes follow the CSS in em: text the size of the cluster text, padding
 // 2/3em × 4/3em (.5rem 1rem at 12px), border 1/12em (1px), line-height 1.
-const READ_MORE_FONT = (TEXT_LINE_HEIGHT / 1.2) * 0.8; // 0.8 × the cluster text's size, like 0.6rem vs 0.75rem in 2D
+const READ_MORE_FONT = (TEXT_LINE_HEIGHT / 1.2) * 0.8; // 0.8 × the cluster text's size
 
 const makePillButton = (text) => {
     const fontSize = 20; // canvas px per em
@@ -342,7 +343,7 @@ data.forEach((clusterData, i) => {
         group.add(buttonParent);
         holders.push(buttonParent); // faces the camera
     }
-    const gap = READ_MORE_FONT * 0.25; // 0.25em, as in .cluster-label
+    const gap = READ_MORE_FONT * 0.25; // 0.25em
     let nextTop = label ? -(label.userData.textHeight / 2 + gap) : null;
     let lastButton = null;
 
@@ -629,8 +630,8 @@ const setClusterOpacity = (cluster, opacity) => {
 
 const easeInOut = (t) => t * t * (3 - 2 * t);
 
-// Pill buttons: ease each towards its hover look (about .35s, like the
-// 2D transition) and follow its cluster's filter fade.
+// Pill buttons: ease each towards its hover look (about .35s)
+// and follow its cluster's filter fade.
 let hoveredButton = null;
 
 const updatePillButtons = () => {

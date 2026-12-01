@@ -68,8 +68,8 @@ const sliders = () => {
 // Filters menu in the nav: the label opens the list; choosing a filter keeps
 // only the clusters tagged with it, and clicking the active filter again
 // turns it off (every cluster shows). Clicking outside or Escape closes the
-// list. The choice is announced as a "clusterfilter" event; the 2D (2d.js)
-// and 3D (3d.js) pages each listen to it and hide their own clusters.
+// list. The choice is announced as a "clusterfilter" event; 3d.js
+// listens to it and hides the clusters left out.
 const filtersMenu = () => {
     const toggle = document.querySelector(".filters-toggle");
     const list = document.getElementById("filters-list");
