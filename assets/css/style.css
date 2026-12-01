@@ -229,6 +229,82 @@ h1 a {
         0 0 40px rgba(216, 26, 124, 0.8);
 }
 
+/* A cluster's text brought up close: laid out like the 3D text it replaces
+   (TEXT_MAX_WIDTH in 3d.js is 24em). */
+.closeup-caption.is-text {
+    --text-start: .6; /* share of the font size the text starts growing from */
+    font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+    width: -webkit-max-content;
+    width: max-content;
+    max-width: min(24.1em, 90vw);
+    line-height: 1.2;
+    font-family: Helvetica, Arial, sans-serif;
+    -webkit-transform: translate(-50%, 0);
+    -ms-transform: translate(-50%, 0);
+    transform: translate(-50%, 0);
+}
+
+.closeup-buttons {
+    display: -webkit-box;
+    display: -ms-flexbox;
+    display: flex;
+    -webkit-box-orient: vertical;
+    -webkit-box-direction: normal;
+    -ms-flex-direction: column;
+    flex-direction: column;
+    -webkit-box-align: center;
+    -ms-flex-align: center;
+    align-items: center;
+}
+
+.closeup-buttons .connections-button + .connections-button {
+    margin-top: .5rem;
+}
+
+.closeup-buttons .connections-button[hidden] + .connections-button {
+    margin-top: 1rem;
+}
+
+/* Once the text has arrived it grows to full size, overshooting a little, and
+   its buttons slide in under it. Leaving is quicker and plain. */
+.closeup-caption.is-text p {
+    -webkit-transform: scale(var(--text-start));
+    transform: scale(var(--text-start));
+    -webkit-transition: -webkit-transform .3s ease-in;
+    transition: transform .3s ease-in;
+}
+
+.closeup-caption.is-text.is-visible p {
+    -webkit-transform: none;
+    transform: none;
+    transition: transform .8s cubic-bezier(.34, 1.4, .64, 1) .15s;
+}
+
+.closeup-caption.is-text .closeup-buttons {
+    opacity: 0;
+    -webkit-transform: translateY(-1rem);
+    transform: translateY(-1rem);
+    transition: opacity .2s ease-in, transform .3s ease-in;
+}
+
+.closeup-caption.is-text.is-visible .closeup-buttons {
+    opacity: 1;
+    -webkit-transform: none;
+    transform: none;
+    transition: opacity .4s ease-out .55s, transform .5s ease-out .55s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .closeup-caption.is-text p,
+    .closeup-caption.is-text.is-visible p,
+    .closeup-caption.is-text .closeup-buttons,
+    .closeup-caption.is-text.is-visible .closeup-buttons {
+        -webkit-transition: none;
+        transition: none;
+    }
+}
+
 /* Same look as the "Read more" pill. */
 .connections-button {
     margin-top: 1rem;
