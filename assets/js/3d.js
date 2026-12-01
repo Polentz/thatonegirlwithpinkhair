@@ -12,6 +12,8 @@ const TEXT_LINE_HEIGHT = CARD_SIZE * 0.1; // height of one line of cluster text
 const TEXT_MAX_WIDTH = CARD_SIZE * 2;      // cluster text wraps beyond this width
 const CLOSE_UP_DISTANCE = 6;    // how far in front of the camera a clicked card floats
 const CLOSE_UP_SIZE = 0.6;      // share of the screen the close-up card fills
+const TEXT_FLIGHT_MS = 900;     // a clicked text coming close, or going back
+const TEXT_SWAP_MS = 150;       // 3D text to HTML text (same as --text-swap in style.css)
 const DRAG_SLOP = 5;            // px of movement that counts as a drag, not a click 5
 
 const container = document.querySelector(".universe");
@@ -121,12 +123,21 @@ const glowMaterial = (() => {
     });
 })();
 
+// Cluster texts wrap at TEXT_MAX_WIDTH, or earlier on a narrow screen, so that
+// up close they fit it. `closeUpFontSize` is the same as .is-text in style.css.
+const closeUpFontSize = () => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return Math.min(2.25 * rem, Math.max(1.5 * rem, window.innerWidth * 0.026));
+};
+const textMaxWidth = Math.min(TEXT_MAX_WIDTH,
+    (window.innerWidth * 0.88 / closeUpFontSize()) * (TEXT_LINE_HEIGHT / 1.2));
+
 // The cluster's text as a glowing pink label drawn into the 3D scene, so cards
 // in front of it can cover it. Wrapped to TEXT_MAX_WIDTH.
 const makeTextLabel = (html, { lineHeight: worldLineHeight = TEXT_LINE_HEIGHT } = {}) => {
     const text = new DOMParser().parseFromString(html, "text/html").body.textContent.trim();
 
-    const fontSize = 40; // canvas px; twice the size it shows at, to stay sharp on retina
+    const fontSize = 64; // canvas px; about the size it reaches up close on a retina screen
     const lineHeight = fontSize * 1.2;
     const glowScale = fontSize / 20; // the site's glow is sized for ~20px text
     const glows = [[40, 0.8], [20, 0.7], [10, 0.5], [5, 0.2]]; // same layers as the CSS text-shadow
@@ -142,7 +153,7 @@ const makeTextLabel = (html, { lineHeight: worldLineHeight = TEXT_LINE_HEIGHT } 
     let line = "";
     text.split(/\s+/).forEach((word) => {
         const candidate = line ? `${line} ${word}` : word;
-        if (line && ctx.measureText(candidate).width > TEXT_MAX_WIDTH * pxPerUnit) {
+        if (line && ctx.measureText(candidate).width > textMaxWidth * pxPerUnit) {
             lines.push(line);
             line = word;
         } else {
@@ -158,11 +169,13 @@ const makeTextLabel = (html, { lineHeight: worldLineHeight = TEXT_LINE_HEIGHT } 
     // Resizing the canvas resets the context, so set it up again.
     ctx.font = font;
     ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "rgb(216, 26, 125)";
+    // Same baseline as CSS gives the caption's text.
+    const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText("x");
     const drawLines = (offsetX) => lines.forEach((l, i) => {
         const x = canvas.width / 2 + offsetX;
-        const y = padding + lineHeight * (i + 0.5);
+        const y = padding + lineHeight * (i + 0.5) + (ascent - descent) / 2;
         ctx.fillText(l, x, y);
     });
 
@@ -190,6 +203,7 @@ const makeTextLabel = (html, { lineHeight: worldLineHeight = TEXT_LINE_HEIGHT } 
     );
     label.raycast = () => { }; // not clickable
     label.userData.textHeight = lines.length * worldLineHeight; // without the glow padding
+    label.userData.lines = lines;
     label.userData.textWidth = textWidth / pxPerUnit;
     return label;
 };
@@ -360,7 +374,8 @@ data.forEach((clusterData, i) => {
         Object.assign(label.userData, {
             home: new THREE.Vector3(),
             text: clusterData.text,
-            fade: 1, // 1 drawn in 3D … 0 replaced by the caption, eased each frame
+            fade: 1, // 1 drawn in 3D … 0 replaced by the caption
+            progress: 0, // 0 in its cluster … 1 up close
         });
 
         const hitArea = new THREE.Mesh(
@@ -604,14 +619,16 @@ const setClusterOpacity = (cluster, opacity) => {
 const easeInOut = (t) => t * t * (3 - 2 * t);
 
 // Text labels fade out while the caption stands in for them, and follow their
-// cluster's filter fade. Pill buttons do the same, and ease towards their
+// cluster's filter fade. Pill buttons fade out as their text leaves its
+// cluster and back in as it returns, and ease towards their
 // hover look (about .35s).
 let hoveredButton = null;
 
 const updateLabels = () => {
     labels.forEach(({ label, cluster }) => {
         const data = label.userData;
-        data.fade += ((isUpClose(label) ? 0 : 1) - data.fade) * (reduceMotion ? 1 : 0.15);
+        // Out along with the caption's fade in; back at once when it leaves.
+        data.fade = isUpClose(label) ? Math.max(0, data.fade - (reduceMotion ? 1 : frameMs / TEXT_SWAP_MS)) : 1;
         label.material.opacity = cluster.opacity * data.fade;
     });
     pillButtons.forEach(({ button, cluster }) => {
@@ -619,7 +636,7 @@ const updateLabels = () => {
         const target = button === hoveredButton ? 1 : 0;
         data.hover += (target - data.hover) * (reduceMotion ? 1 : 0.15);
 
-        const opacity = cluster.opacity * (data.label ? data.label.userData.fade : 1);
+        const opacity = cluster.opacity * (data.label ? Math.max(0, 1 - data.label.userData.progress * 3) : 1);
         data.baseMaterial.opacity = opacity;
         data.hoverMaterial.opacity = opacity * easeInOut(Math.min(1, Math.max(0, data.hover)));
     });
@@ -695,8 +712,15 @@ const closeUp = (holder) => {
         holder.traverse((object) => object.layers.set(CLOSE_UP_LAYER));
         moving.add(holder);
         const { isImage, text } = holder.userData;
-        captionText.innerHTML = text;
+        // Nothing of the previous caption may fade out with the new content.
+        caption.classList.add("no-fade");
+        caption.classList.remove("is-visible");
         caption.classList.toggle("is-text", !isImage);
+        // A text keeps the line breaks it has in 3D.
+        if (isImage) captionText.innerHTML = text;
+        else captionText.textContent = holder.userData.lines.join("\n");
+        void caption.offsetWidth; // applies it before fades are back on
+        caption.classList.remove("no-fade");
         captionReadMore.hidden = isImage || !closeUpCluster().readMore;
         updateCaptionButton();
     };
@@ -715,17 +739,18 @@ const captionCorner = new THREE.Vector3();
 const updateCaption = () => {
     if (!closeUpHolder) return; // keeps its last spot while fading out
     const { isImage, width, height } = closeUpHolder.userData;
+    if (!isImage) {
+        // Pinned to the middle of the screen, exactly over the 3D text.
+        caption.style.left = "50%";
+        caption.style.top = `${(window.innerHeight - captionText.offsetHeight) / 2}px`;
+        caption.style.maxWidth = "";
+        return;
+    }
     closeUpHolder.updateWorldMatrix(true, false);
-    closeUpHolder.localToWorld(captionAnchor.set(0, isImage ? -height / 2 : 0, 0));
+    closeUpHolder.localToWorld(captionAnchor.set(0, -height / 2, 0));
     captionAnchor.project(camera);
     caption.style.left = `${(captionAnchor.x + 1) / 2 * window.innerWidth}px`;
     const top = (1 - captionAnchor.y) / 2 * window.innerHeight;
-    if (!isImage) {
-        // The caption's text sits exactly over the 3D text it replaces.
-        caption.style.maxWidth = "";
-        caption.style.top = `${top - captionText.offsetHeight / 2}px`;
-        return;
-    }
     caption.style.top = `${top}px`;
 
     // No wider than the image: twice the on-screen distance from its
@@ -735,7 +760,44 @@ const updateCaption = () => {
     caption.style.maxWidth = `${(captionCorner.x - captionAnchor.x) * window.innerWidth}px`;
 };
 
-let follow = 0; // how tightly a text up close sticks to its spot
+const textSpot = new THREE.Vector3();
+
+// Moves a text along its way: one continuous move on a clock, measured from
+// the camera, so it ends exactly on its spot at exactly its size and stays
+// locked to the camera from there.
+const updateTextFlight = (label) => {
+    const data = label.userData;
+    const step = reduceMotion ? 1 : frameMs / TEXT_FLIGHT_MS;
+    const isComing = label === closeUpHolder;
+    data.progress = THREE.MathUtils.clamp(data.progress + (isComing ? step : -step), 0, 1);
+
+    const viewHeight = 2 * CLOSE_UP_DISTANCE * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const scale = (closeUpFontSize() * viewHeight / window.innerHeight) / (TEXT_LINE_HEIGHT / 1.2);
+
+    camera.getWorldDirection(textSpot).multiplyScalar(CLOSE_UP_DISTANCE).add(camera.position);
+    label.parent.worldToLocal(textSpot);
+    const homeDistance = label.parent.localToWorld(captionAnchor.copy(data.home)).distanceTo(camera.position);
+
+    // Perspective-correct, so it moves evenly on screen instead of rushing
+    // at the viewer in the last moments.
+    const t = data.progress;
+    const eased = t * t * t * (t * (t * 6 - 15) + 10);
+    const near = eased * Math.max(homeDistance, 0.1);
+    const along = near / (near + (1 - eased) * CLOSE_UP_DISTANCE);
+    label.position.lerpVectors(data.home, textSpot, along);
+    label.scale.setScalar(1 + (scale - 1) * along);
+
+    if (isComing && t === 1 && !closeUpArrived) {
+        closeUpArrived = true;
+        caption.classList.add("is-visible");
+        caption.inert = false;
+    }
+    if (!isComing && t === 0) {
+        label.traverse((object) => object.layers.set(0)); // back in the scene
+        moving.delete(label);
+    }
+};
+
 const closeUpSpot = new THREE.Vector3();
 const homeScale = new THREE.Vector3(1, 1, 1);
 const targetScale = new THREE.Vector3();
@@ -747,6 +809,7 @@ const updateCloseUp = () => {
 
     moving.forEach((holder) => {
         const { home, width, height, isImage } = holder.userData;
+        if (!isImage) return updateTextFlight(holder);
 
         if (holder === closeUpHolder) {
             camera.getWorldDirection(closeUpSpot).multiplyScalar(CLOSE_UP_DISTANCE).add(camera.position);
@@ -754,24 +817,12 @@ const updateCloseUp = () => {
 
             const viewHeight = 2 * CLOSE_UP_DISTANCE * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
             const viewWidth = viewHeight * camera.aspect;
-            // Images fill a share of the screen; a text comes to the size the
-            // caption's text starts at, so the caption can take over without a
-            // jump and then grow (--text-start in style.css).
-            const captionStyle = getComputedStyle(caption);
-            const textStart = parseFloat(captionStyle.getPropertyValue("--text-start")) || 1;
-            const scale = isImage
-                ? CLOSE_UP_SIZE * Math.min(viewHeight / height, viewWidth / width)
-                : (parseFloat(captionStyle.fontSize) * textStart * viewHeight / window.innerHeight) / (TEXT_LINE_HEIGHT / 1.2);
+            const scale = CLOSE_UP_SIZE * Math.min(viewHeight / height, viewWidth / width);
 
-            // An arrived text gradually catches up with the turning camera, so
-            // it ends up centred instead of always trailing a little behind.
-            if (!isImage) follow = isUpClose(holder) ? follow + (1 - follow) * 0.05 : ease;
-            holder.position.lerp(closeUpSpot, isImage ? ease : follow);
+            holder.position.lerp(closeUpSpot, ease);
             holder.scale.lerp(targetScale.setScalar(scale), ease);
 
-            // A text may hardly change size on its way, so it also has to be near.
-            const isNear = isImage || holder.position.distanceTo(closeUpSpot) < 0.5;
-            if (!closeUpArrived && isNear && Math.abs(holder.scale.x / scale - 1) <= 0.03) {
+            if (!closeUpArrived && Math.abs(holder.scale.x / scale - 1) <= 0.03) {
                 closeUpArrived = true;
                 caption.classList.add("is-visible");
                 caption.inert = false;
@@ -809,7 +860,14 @@ controls.addEventListener("end", () => container.classList.remove("is-grabbing")
 
 // --- Loop ------------------------------------------------------------------------
 
+let lastFrame = performance.now();
+let frameMs = 0; // since the previous frame, capped so a hiccup can't cause a leap
+
 renderer.setAnimationLoop(() => {
+    const now = performance.now();
+    frameMs = Math.min(50, now - lastFrame);
+    lastFrame = now;
+
     if (focusTarget) {
         controls.target.lerp(focusTarget, reduceMotion ? 1 : 0.06);
         if (controls.target.distanceTo(focusTarget) < 0.01) focusTarget = null;
