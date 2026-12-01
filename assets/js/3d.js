@@ -12,7 +12,7 @@ const TEXT_LINE_HEIGHT = CARD_SIZE * 0.1; // height of one line of cluster text
 const TEXT_MAX_WIDTH = CARD_SIZE * 2;      // cluster text wraps beyond this width
 const CLOSE_UP_DISTANCE = 6;    // how far in front of the camera a clicked card floats
 const CLOSE_UP_SIZE = 0.6;      // share of the screen the close-up card fills
-const TEXT_CLOSE_UP_SIZE = 0.3; // same for a cluster's text (+ "Read more") brought close
+const TEXT_CLOSE_UP_SIZE = 0.3; // same for a cluster's text (+ its buttons) brought close
 const DRAG_SLOP = 5;            // px of movement that counts as a drag, not a click 5
 
 const container = document.querySelector(".universe");
@@ -202,7 +202,7 @@ const makeTextLabel = (html, { lineHeight: worldLineHeight = TEXT_LINE_HEIGHT } 
 // 2/3em × 4/3em (.5rem 1rem at 12px), border 1/12em (1px), line-height 1.
 const READ_MORE_FONT = (TEXT_LINE_HEIGHT / 1.2) * 0.8; // 0.8 × the cluster text's size, like 0.6rem vs 0.75rem in 2D
 
-const makeReadMoreButton = (text) => {
+const makePillButton = (text) => {
     const fontSize = 20; // canvas px per em
     const pxPerUnit = fontSize / READ_MORE_FONT;
     const glowScale = fontSize / 10; // the site's glow is sized for ~20px text
@@ -290,10 +290,10 @@ const makeReadMoreButton = (text) => {
 };
 
 const loader = new THREE.TextureLoader();
-const clusters = []; // { group, text, filters }
+const clusters = []; // { group, text, filters, related }
 const cards = [];   // card meshes, for picking
-const clickables = []; // cards and "Read more" hit areas
-const readMoreButtons = []; // { button, cluster }
+const clickables = []; // cards, titles and button hit areas
+const pillButtons = []; // { button, cluster }
 const holders = []; // card + glow pairs and text labels, turned to face the camera every frame
 
 const clusterRadii = data.map((clusterData) => clusterRadius(clusterData.images.length));
@@ -308,6 +308,8 @@ data.forEach((clusterData, i) => {
         group,
         text: clusterData.text,
         filters: clusterData.filters || [],
+        related: clusterData.related || [], // positions in `clusters` of the connected ones
+        connectionButtons: null, // { see, all }, when it has a text and connections
         shown: true,
         opacity: 1,
         anim: null,
@@ -330,30 +332,51 @@ data.forEach((clusterData, i) => {
     if (!label && clusterData.readMore) taken.push(new THREE.Vector3()); // keep the centre for the button
     const offsets = scatterPoints(clusterData.images.length, clusterRadii[i] - CARD_SIZE / 2, CARD_SPACING, taken);
 
-    // "Read more" sits right under the text. As a child of the text label it
-    // turns with it, so it stays under the text on screen from any angle.
-    if (clusterData.readMore) {
-        const button = makeReadMoreButton("Read more");
-        const { hitArea } = button.userData;
-        hitArea.userData = { cluster, readMore: clusterData.readMore, button };
+    // "Read more" and "See connections" sit right under the text, one below
+    // the other. As children of the text label they turn with it, so they stay
+    // under the text on screen from any angle. Without a text "Read more" takes
+    // the cluster's centre. "See connections" only shows while the text is up
+    // close (updatePillButtons); images get theirs in the caption.
+    const buttonParent = label || new THREE.Group();
+    if (!label) {
+        group.add(buttonParent);
+        holders.push(buttonParent); // faces the camera
+    }
+    const gap = READ_MORE_FONT * 0.25; // 0.25em, as in .cluster-label
+    let nextTop = label ? -(label.userData.textHeight / 2 + gap) : null;
+    let lastButton = null;
+
+    const addButton = (text, action, y = null) => {
+        const button = makePillButton(text);
+        const { hitArea, height } = button.userData;
+        button.position.y = y ?? (nextTop === null ? 0 : nextTop - height / 2);
+        nextTop = button.position.y - height / 2 - gap * 2;
+        hitArea.userData = { cluster, button, ...action };
+        buttonParent.add(button);
         clickables.push(hitArea);
-        readMoreButtons.push({ button, cluster });
-        if (label) {
-            const gap = READ_MORE_FONT * 0.25; // 0.25em, as in .cluster-label
-            button.position.y = -(label.userData.textHeight / 2 + gap + button.userData.height / 2);
-            label.add(button);
-        } else {
-            group.add(button); // no text: the button takes the centre
-            holders.push(button); // faces the camera
-        }
+        pillButtons.push({ button, cluster });
+        lastButton = button;
+        return button;
+    };
+
+    if (clusterData.readMore) addButton("Read more", { readMore: clusterData.readMore });
+    if (label && cluster.related.length) {
+        // Two buttons in the same spot, only one visible at a time.
+        const see = addButton("See connections", { connectionsOf: cluster });
+        const all = addButton("Show all", { connectionsOf: null }, see.position.y);
+        [see, all].forEach((button) => {
+            button.visible = false;
+            button.userData.reveal = 0; // 0 hidden … 1 shown, eased each frame
+            button.userData.label = label;
+        });
+        cluster.connectionButtons = { see, all };
     }
 
-    // Clicking the text brings it (with its "Read more") up close like a
+    // Clicking the text brings it (with its buttons) up close like a
     // card: it gets the same home/size data the close-up code uses, and no
     // caption text, since it is the text.
     if (label) {
-        const button = label.children.find((child) => child.userData.hitArea);
-        const blockHeight = label.userData.textHeight + (button ? 2 * Math.abs(button.position.y) : 0);
+        const blockHeight = label.userData.textHeight + (lastButton ? 2 * Math.abs(lastButton.position.y) : 0);
         Object.assign(label.userData, {
             home: new THREE.Vector3(),
             width: label.userData.textWidth,
@@ -391,7 +414,7 @@ data.forEach((clusterData, i) => {
 
         const holder = new THREE.Group();
         holder.position.copy(offsets[j]);
-        holder.userData = { home: offsets[j].clone(), width, height, text: clusterData.text };
+        holder.userData = { home: offsets[j].clone(), width, height, text: clusterData.text || "", isImage: true };
         holder.add(glow, card);
         group.add(holder);
 
@@ -412,8 +435,12 @@ let lastStamp = null; // where the last click landed; null until the first one
 // with them when a filter hides or shows them.
 const trail = []; // { object, clusters }
 let lastStampCluster = null;
+let lastStampHolder = null; // the card or title the trail last reached
 
-const stamp = (point, cluster) => {
+// Clicking the same card or title again adds nothing: the trail only moves on
+// when the visitor clicks a different one.
+const stamp = (point, cluster, holder) => {
+    if (holder === lastStampHolder) return;
     if (lastStamp) {
         const geometry = new THREE.BufferGeometry().setFromPoints([lastStamp.clone(), point.clone()]);
         const line = new THREE.Line(geometry, lineMaterial.clone());
@@ -424,6 +451,7 @@ const stamp = (point, cluster) => {
     // The first click draws nothing; it only marks where the trail starts.
     lastStamp = point.clone();
     lastStampCluster = cluster;
+    lastStampHolder = holder;
 };
 
 const updateTrail = () => {
@@ -449,11 +477,22 @@ const aimAt = (e) => {
     raycaster.setFromCamera(pointer, camera);
 };
 
+const isInside = (object, ancestor) => {
+    while (object && object !== ancestor) object = object.parent;
+    return !!object;
+};
+
 const pickCard = (e) => {
     aimAt(e);
-    // Cards and buttons of clusters hidden by a filter can't be clicked.
-    return raycaster.intersectObjects(clickables, false)
-        .find((hit) => hit.object.userData.cluster.shown);
+    // Cards and buttons of clusters hidden by a filter can't be clicked, nor
+    // can "See connections" / "Show all" while they aren't showing.
+    const hits = raycaster.intersectObjects(clickables, false).filter(({ object }) => {
+        const { cluster, button } = object.userData;
+        if (!cluster.shown || button?.visible === false) return false;
+        return !button?.userData.label || isUpClose(button.userData.label);
+    });
+    // The close-up is drawn over everything, so it's also clicked first.
+    return hits.find(({ object }) => closeUpHolder && isInside(object, closeUpHolder)) || hits[0];
 };
 
 let press = null;       // where the current press started, to tell a click from a drag
@@ -499,10 +538,20 @@ const release = (e) => {
     // "Read more" opens the cluster's side panel (sliders in script.js).
     if (hit.object.userData.readMore) return window.openSlider?.(hit.object.userData.readMore);
 
+    // "See connections" / "Show all".
+    if (hit.object.userData.connectionsOf !== undefined) return showConnections(hit.object.userData.connectionsOf);
+
     const { cluster, holder } = hit.object.userData;
     if (holder === closeUpHolder) return closeUp(null); // clicking it again sends it back
 
-    stamp(hit.point, cluster); // image and text clicks both draw the trail
+    // Image and text clicks both draw the trail. The point is taken where the
+    // click would land with the card in its place in the cluster, so a card
+    // clicked while still flying back from the close-up doesn't drag the
+    // trail out towards the camera.
+    const atHome = holder.worldToLocal(hit.point.clone())
+        .applyQuaternion(holder.quaternion)
+        .add(holder.userData.home);
+    stamp(holder.parent.localToWorld(atHome), cluster, holder);
     focusTarget = cluster.group.position.clone(); // turn the view towards it
     closeUp(holder);
 };
@@ -513,18 +562,15 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeUp(null);
 });
 
-// The nav's Filters menu (script.js): show only the clusters with the chosen
-// filter, or all of them when no filter is on.
+// Two things narrow down the clusters, one at a time: the nav's Filters menu
+// (script.js) and a cluster's "See connections" button.
 // Hidden clusters fade out and shown ones fade in, one after another.
 const FILTER_FADE_MS = 350;
 const FILTER_STAGGER_MS = 50; // between one cluster starting and the next
 
-window.addEventListener("clusterfilter", (e) => {
-    const { filter } = e.detail;
+const showOnly = (isShown) => {
     const now = performance.now();
-    const changing = clusters.filter((cluster) =>
-        (!filter || cluster.filters.includes(filter)) !== cluster.shown
-    );
+    const changing = clusters.filter((cluster) => isShown(cluster) !== cluster.shown);
     changing.forEach((cluster, i) => {
         cluster.shown = !cluster.shown;
         cluster.group.visible = true; // visible while it fades
@@ -536,6 +582,36 @@ window.addEventListener("clusterfilter", (e) => {
         };
     });
     if (closeUpHolder && !closeUpHolder.parent.userData.cluster?.shown) closeUp(null);
+};
+
+// The cluster whose connections are on view; it gets "Show all" instead.
+let connectionsOnView = null;
+
+// The nav's "show all": only there while some connections are on view.
+const navShowAll = document.querySelector(".show-all");
+navShowAll?.addEventListener("click", () => showConnections(null));
+
+const markConnections = (active) => {
+    connectionsOnView = active;
+    hoveredButton = null;
+    updateCaptionButton();
+    if (navShowAll) navShowAll.hidden = !active;
+};
+
+// Shows only `active` and the clusters connected to it; null shows them all.
+const showConnections = (active) => {
+    const keep = active && new Set([active, ...active.related.map((i) => clusters[i])]);
+    closeUp(null); // out of the way of the clusters, and before its button's text changes
+    markConnections(active);
+    window.dispatchEvent(new CustomEvent("clusterfilterreset")); // unticks the Filters menu
+    showOnly((cluster) => !keep || keep.has(cluster));
+};
+
+// Choosing a filter (or none) in the menu leaves the connections view.
+window.addEventListener("clusterfilter", (e) => {
+    const { filter } = e.detail;
+    markConnections(null);
+    showOnly((cluster) => !filter || cluster.filters.includes(filter));
 });
 
 const setClusterOpacity = (cluster, opacity) => {
@@ -553,17 +629,30 @@ const setClusterOpacity = (cluster, opacity) => {
 
 const easeInOut = (t) => t * t * (3 - 2 * t);
 
-// "Read more" buttons: ease each towards its hover look (about .35s, like the
+// Pill buttons: ease each towards its hover look (about .35s, like the
 // 2D transition) and follow its cluster's filter fade.
 let hoveredButton = null;
 
-const updateReadMoreButtons = () => {
-    readMoreButtons.forEach(({ button, cluster }) => {
+const updatePillButtons = () => {
+    pillButtons.forEach(({ button, cluster }) => {
         const data = button.userData;
         const target = button === hoveredButton ? 1 : 0;
         data.hover += (target - data.hover) * (reduceMotion ? 1 : 0.15);
-        data.baseMaterial.opacity = cluster.opacity;
-        data.hoverMaterial.opacity = cluster.opacity * easeInOut(Math.min(1, Math.max(0, data.hover)));
+
+        // "See connections" / "Show all": only while their text is up close.
+        let opacity = cluster.opacity;
+        if (data.label) {
+            const { see, all } = cluster.connectionButtons;
+            const current = connectionsOnView === cluster ? all : see;
+            const reveal = isUpClose(data.label) && button === current ? 1 : 0;
+            data.reveal += (reveal - data.reveal) * (reduceMotion ? 1 : 0.15);
+            // Swapping labels is instant, so the two never show at once.
+            if (button !== current) data.reveal = 0;
+            button.visible = data.reveal > 0.01;
+            opacity *= data.reveal;
+        }
+        data.baseMaterial.opacity = opacity;
+        data.hoverMaterial.opacity = opacity * easeInOut(Math.min(1, Math.max(0, data.hover)));
     });
 };
 
@@ -585,11 +674,37 @@ const updateFilterAnimations = (now) => {
 let closeUpHolder = null;
 const moving = new Set(); // cards on their way to or from the close-up spot
 
-// Caption with the cluster's text under the close-up card. HTML on top of
-// every canvas, moved each frame to follow the card's bottom edge.
+// Under the close-up image: its cluster's "See connections" button, if it has
+// connections, then the cluster's text. HTML on top of every canvas, moved
+// each frame to follow the card's bottom edge.
 const caption = document.createElement("div");
 caption.className = "closeup-caption";
+caption.inert = true; // its button can't be reached while it's hidden
 container.appendChild(caption);
+
+const captionButton = document.createElement("button");
+captionButton.type = "button";
+captionButton.className = "connections-button";
+const captionText = document.createElement("p");
+caption.append(captionText, captionButton);
+
+// Has this card or title arrived up close?
+let closeUpArrived = false;
+const isUpClose = (holder) => closeUpArrived && holder === closeUpHolder;
+
+const closeUpCluster = () => closeUpHolder?.parent.userData.cluster;
+
+const updateCaptionButton = () => {
+    const cluster = closeUpCluster();
+    if (!cluster) return; // keeps its look while fading out
+    captionButton.hidden = !cluster.related.length;
+    captionButton.textContent = connectionsOnView === cluster ? "Show all" : "See connections";
+};
+
+captionButton.addEventListener("click", () => {
+    const cluster = closeUpCluster();
+    if (cluster) showConnections(connectionsOnView === cluster ? null : cluster);
+});
 
 const closeUp = (holder) => {
     if (closeUpHolder) moving.add(closeUpHolder); // the previous one heads home
@@ -597,21 +712,24 @@ const closeUp = (holder) => {
     if (holder) {
         holder.traverse((object) => object.layers.set(CLOSE_UP_LAYER));
         moving.add(holder);
-        if (holder.userData.text) caption.innerHTML = `<p>${holder.userData.text}</p>`;
+        if (holder.userData.isImage) {
+            captionText.innerHTML = holder.userData.text;
+            updateCaptionButton();
+        }
     };
-    // The caption fades in only once the card has grown to its close-up size
-    // (updateCloseUp); until then, and when there's no card, it's hidden.
-    captionPending = !!holder?.userData.text;
+    // The caption and the buttons fade in only once the card has grown to its
+    // close-up size (updateCloseUp); until then, and when there's no card,
+    // they're hidden.
+    closeUpArrived = false;
     caption.classList.remove("is-visible");
+    caption.inert = true;
 };
-
-let captionPending = false;
 
 const captionAnchor = new THREE.Vector3();
 const captionCorner = new THREE.Vector3();
 
 const updateCaption = () => {
-    if (!closeUpHolder) return; // keeps its last spot while fading out
+    if (!closeUpHolder?.userData.isImage) return; // keeps its last spot while fading out
     closeUpHolder.updateWorldMatrix(true, false);
     closeUpHolder.localToWorld(captionAnchor.set(0, -closeUpHolder.userData.height / 2, 0));
     captionAnchor.project(camera);
@@ -650,9 +768,13 @@ const updateCloseUp = () => {
             holder.position.lerp(closeUpSpot, ease);
             holder.scale.lerp(targetScale.setScalar(scale), ease);
 
-            if (captionPending && holder.scale.x >= scale * 0.97) {
-                captionPending = false;
-                caption.classList.add("is-visible");
+            // Titles have no caption.
+            if (!closeUpArrived && Math.abs(holder.scale.x / scale - 1) <= 0.03) {
+                closeUpArrived = true;
+                if (holder.userData.isImage) {
+                    caption.classList.add("is-visible");
+                    caption.inert = false;
+                }
             }
         } else {
             holder.position.lerp(home, ease);
@@ -695,7 +817,7 @@ renderer.setAnimationLoop(() => {
     controls.update();
     updateCloseUp();
     updateFilterAnimations(performance.now());
-    updateReadMoreButtons();
+    updatePillButtons();
     updateTrail();
     updateCaption();
 

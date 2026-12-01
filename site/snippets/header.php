@@ -26,7 +26,7 @@ if ($clustersPage) {
             <button class="nav-label slider-toggle" type="button" aria-controls="contact-slider" aria-expanded="false">
                 <?= $site->contactLabel() ?></button>
         <?php endif ?>
-        <?php if (!empty($filters) && $site->filtersLabel()->isNotEmpty()): ?>
+        <!-- <?php if (!empty($filters) && $site->filtersLabel()->isNotEmpty()): ?>
             <div class="nav-filters">
                 <button class="nav-label filters-toggle" type="button" aria-controls="filters-list"
                     aria-expanded="false"><?= $site->filtersLabel() ?><span class="filters-count" hidden>*</span></button>
@@ -44,6 +44,7 @@ if ($clustersPage) {
                     <?php endforeach ?>
                 </ul>
             </div>
-        <?php endif ?>
+        <?php endif ?> -->
+        <button class="nav-label show-all" type="button" hidden>show all</button>
     </nav>
 </header>

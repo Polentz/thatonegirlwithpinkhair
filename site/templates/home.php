@@ -1,7 +1,24 @@
 <?php
 $clusters = [];
 $readMorePanels = []; // panel id => [title, text]
-foreach ($page->children()->listed()->template('cluster') as $cluster) {
+$shown = $page->children()->listed()->template('cluster');
+
+// Connections between clusters, as positions in $clusters. A connection set
+// on either cluster counts for both; links to hidden clusters are skipped.
+$index = array_flip($shown->keys()); // page id => position
+$related = array_fill(0, count($index), []);
+foreach ($shown as $cluster) {
+    foreach ($cluster->related()->toPages() as $other) {
+        $a = $index[$cluster->id()];
+        $b = $index[$other->id()] ?? null;
+        if ($b === null || $a === $b)
+            continue;
+        $related[$a][$b] = $b;
+        $related[$b][$a] = $a;
+    }
+}
+
+foreach ($shown as $cluster) {
     $images = [];
     foreach ($cluster->gallery() as $file) {
         $images[] = [
@@ -19,9 +36,11 @@ foreach ($page->children()->listed()->template('cluster') as $cluster) {
         'images' => $images,
         'filters' => $cluster->filters()->split(),
         'readMore' => $readMoreId,
+        'related' => array_values($related[count($clusters)]),
     ];
 }
 ?>
+
 <?= snippet('head') ?>
 <?= snippet('header') ?>
 

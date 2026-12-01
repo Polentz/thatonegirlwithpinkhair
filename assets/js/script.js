@@ -94,14 +94,21 @@ const filtersMenu = () => {
     });
 
     const options = list.querySelectorAll(".filter-option");
+    // Marks the active filter ("" = none), with an asterisk on the label.
+    const setActive = (filter) => {
+        options.forEach((o) => o.classList.toggle("is-active", !!filter && o.dataset.filter === filter));
+        const count = toggle.querySelector(".filters-count");
+        if (count) count.hidden = !filter;
+    };
+
+    // The 3D page's "See connections" replaces any active filter.
+    window.addEventListener("clusterfilterreset", () => setActive(""));
+
     options.forEach((option) => {
         option.addEventListener("click", () => {
             // Clicking the active filter again clears it ("" = show all).
             const filter = option.classList.contains("is-active") ? "" : option.dataset.filter;
-            options.forEach((o) => o.classList.toggle("is-active", !!filter && o === option));
-            // Mark the label with a superscript 1 while a filter is on.
-            const count = toggle.querySelector(".filters-count");
-            if (count) count.hidden = !filter;
+            setActive(filter);
 
             window.dispatchEvent(new CustomEvent("clusterfilter", { detail: { filter } }));
         });

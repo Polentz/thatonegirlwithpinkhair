@@ -48,6 +48,13 @@ columns:
               value: "{{ item.key }}"
               text: "{{ item.name }}"
             help: Pick from the filters listed on Home.
+          related:
+            label: Connected clusters
+            type: pages
+            query: page.siblings(false).template('cluster')
+            multiple: true
+            image: false
+            help: Optional. When filled, a "See connections" button appears under the cluster's title and images when they are clicked and brought closer. It shows only this cluster and the ones picked here. A connection works both ways, so you only need to add it on one of the two. Hidden clusters are skipped.
           readMore:
             label: Read more
             type: blocks

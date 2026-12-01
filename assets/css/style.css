@@ -91,6 +91,14 @@ h1 a {
         0 0 40px rgba(216, 26, 125, 0.2);
 }
 
+.show-all {
+    white-space: nowrap;
+}
+
+.show-all[hidden] {
+    display: none;
+}
+
 .nav-filters {
     position: relative;
 }
@@ -200,6 +208,19 @@ h1 a {
     opacity: 1;
 }
 
+.closeup-caption {
+    display: -webkit-box;
+    display: -ms-flexbox;
+    display: flex;
+    -webkit-box-orient: vertical;
+    -webkit-box-direction: normal;
+    -ms-flex-direction: column;
+    flex-direction: column;
+    -webkit-box-align: center;
+    -ms-flex-align: center;
+    align-items: center;
+}
+
 .closeup-caption p {
     text-shadow:
         0 0 5px rgba(216, 26, 125, 0.2),
@@ -208,7 +229,51 @@ h1 a {
         0 0 40px rgba(216, 26, 124, 0.8);
 }
 
+/* Same look as the "Read more" pill. */
+.connections-button {
+    margin-top: 1rem;
+    padding: .5rem 1rem;
+    border: solid 1px var(--main-color);
+    border-radius: 2rem;
+    background: var(--white-color);
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--main-color);
+    text-transform: lowercase;
+    white-space: nowrap;
+    cursor: pointer;
+    text-shadow:
+        0 0 0.25em rgba(216, 26, 125, 0.2),
+        0 0 0.5em rgb(216, 26, 125, 0.5),
+        0 0 1em rgb(216, 26, 125, 0.7),
+        0 0 2em rgba(216, 26, 124, 0.8);
+    -webkit-transition: all .35s ease-in-out;
+    transition: all .35s ease-in-out;
+}
+
+.connections-button[hidden] {
+    display: none;
+}
+
+.closeup-caption.is-visible .connections-button {
+    pointer-events: auto;
+}
+
+.connections-button:hover,
+.connections-button:focus-visible {
+    background: var(--main-color);
+    color: var(--white-color);
+    text-shadow:
+        0 0 0.25em rgba(216, 26, 125, 0.2),
+        0 0 0.5em rgb(216, 26, 125, 0.2),
+        0 0 1em rgb(216, 26, 125, 0.2),
+        0 0 2em rgba(216, 26, 125, 0.2);
+}
+
 @media (prefers-reduced-motion: reduce) {
+
+    .connections-button,
     .closeup-caption {
         -webkit-transition: none;
         transition: none;
