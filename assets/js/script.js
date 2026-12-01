@@ -65,60 +65,9 @@ const sliders = () => {
     });
 };
 
-// Filters menu in the nav: the label opens the list; choosing a filter keeps
-// only the clusters tagged with it, and clicking the active filter again
-// turns it off (every cluster shows). Clicking outside or Escape closes the
-// list. The choice is announced as a "clusterfilter" event; 3d.js
-// listens to it and hides the clusters left out.
-const filtersMenu = () => {
-    const toggle = document.querySelector(".filters-toggle");
-    const list = document.getElementById("filters-list");
-    if (!toggle || !list) return;
-
-    const setOpen = (open) => {
-        list.hidden = !open;
-        toggle.setAttribute("aria-expanded", String(open));
-    };
-
-    toggle.addEventListener("click", (e) => {
-        e.preventDefault();
-        setOpen(list.hidden);
-    });
-
-    document.addEventListener("click", (e) => {
-        if (!e.target.closest(".nav-filters")) setOpen(false);
-    });
-
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") setOpen(false);
-    });
-
-    const options = list.querySelectorAll(".filter-option");
-    // Marks the active filter ("" = none), with an asterisk on the label.
-    const setActive = (filter) => {
-        options.forEach((o) => o.classList.toggle("is-active", !!filter && o.dataset.filter === filter));
-        const count = toggle.querySelector(".filters-count");
-        if (count) count.hidden = !filter;
-    };
-
-    // The 3D page's "See connections" replaces any active filter.
-    window.addEventListener("clusterfilterreset", () => setActive(""));
-
-    options.forEach((option) => {
-        option.addEventListener("click", () => {
-            // Clicking the active filter again clears it ("" = show all).
-            const filter = option.classList.contains("is-active") ? "" : option.dataset.filter;
-            setActive(filter);
-
-            window.dispatchEvent(new CustomEvent("clusterfilter", { detail: { filter } }));
-        });
-    });
-};
-
 window.addEventListener("load", () => {
     documentHeight();
     sliders();
-    filtersMenu();
 });
 
 window.addEventListener("resize", () => {

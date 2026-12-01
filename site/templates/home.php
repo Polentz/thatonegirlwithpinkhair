@@ -34,7 +34,6 @@ foreach ($shown as $cluster) {
     $clusters[] = [
         'text' => $cluster->title()->value(),
         'images' => $images,
-        'filters' => $cluster->filters()->split(),
         'readMore' => $readMoreId,
         'related' => array_values($related[count($clusters)]),
     ];

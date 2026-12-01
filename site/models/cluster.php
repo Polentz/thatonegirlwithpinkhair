@@ -18,4 +18,18 @@ class ClusterPage extends Page
         }
         return '<span class="cluster-thumbs">' . $html . '</span>';
     }
+
+    // Titles of the connected clusters, for the clusters table on Home. As on
+    // the site, a connection set on either cluster counts for both. One per line.
+    public function connectionNames(): string
+    {
+        $html = '';
+        $own = $this->content()->get('related')->toPages();
+        foreach ($this->siblings(false)->template('cluster') as $other) {
+            if ($own->has($other) || $other->content()->get('related')->toPages()->has($this)) {
+                $html .= '<span>' . esc($other->title()->value()) . '</span>';
+            }
+        }
+        return '<span class="cluster-connections">' . $html . '</span>';
+    }
 }

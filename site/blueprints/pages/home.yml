@@ -32,9 +32,10 @@ columns:
         columns:
           title:
             width: 1/4
-          filters:
-            label: Filters
-            value: "{{ page.filterNames }}"
+          connections:
+            label: Connections
+            type: html
+            value: "{{ page.connectionNames }}"
             width: 1/4
           images:
             label: Images
@@ -62,16 +63,3 @@ columns:
             nodes:
               - bulletList
               - orderedList
-          filterList:
-            label: Filters
-            type: structure
-            columns:
-              name: true
-            fields:
-              name:
-                label: Name
-                type: text
-                required: true
-              key:
-                type: hidden
-            help: The filters visitors can choose from, in this order. Assign them in each cluster; only filters used by at least one cluster appear on the site. Renaming a filter updates it everywhere; deleting it removes it from every cluster.

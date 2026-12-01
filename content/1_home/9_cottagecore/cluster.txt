@@ -12,10 +12,6 @@ Gallery:
 
 ----
 
-Filters: 
-
-----
-
 Readmore: 
 
 ----

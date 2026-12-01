@@ -6,22 +6,4 @@ Howtotext: <p><strong>How to navigate the page</strong><br>Drag to turn the univ
 
 ----
 
-Filterlist:
-
-- 
-  name: filter with a full name
-  key: ethg2e07
-- 
-  name: filter 2
-  key: ulduejvp
-- 
-  name: filter 3
-  key: 3qu2ehnr
-
-----
-
-Filterslabel: filters
-
-----
-
 Uuid: 4jvlfzzkmwjglshn

@@ -304,7 +304,7 @@ const makePillButton = (text) => {
 };
 
 const loader = new THREE.TextureLoader();
-const clusters = []; // { group, text, filters, related }
+const clusters = []; // { group, text, related }
 const cards = [];   // card meshes, for picking
 const clickables = []; // cards, titles and button hit areas
 const pillButtons = []; // { button, cluster }
@@ -322,7 +322,6 @@ data.forEach((clusterData, i) => {
     const cluster = {
         group,
         text: clusterData.text,
-        filters: clusterData.filters || [],
         related: clusterData.related || [], // positions in `clusters` of the connected ones
         readMore: clusterData.readMore || null, // id of its side panel
         shown: true,
@@ -425,7 +424,7 @@ let lastStamp = null; // where the last click landed; null until the first one
 
 // Each piece of the trail remembers the clusters its ends were clicked on and
 // shows at their lowest opacity (updateTrail), so it fades out and back in
-// with them when a filter hides or shows them.
+// with them when clusters are hidden or shown.
 const trail = []; // { object, clusters }
 let lastStampCluster = null;
 let lastStampHolder = null; // the card or title the trail last reached
@@ -477,7 +476,7 @@ const isInside = (object, ancestor) => {
 
 const pickCard = (e) => {
     aimAt(e);
-    // Cards and buttons of clusters hidden by a filter can't be clicked, nor
+    // Cards and buttons of hidden clusters can't be clicked, nor
     // can a 3D button while the caption stands in for it.
     const hits = raycaster.intersectObjects(clickables, false).filter(({ object }) => {
         const { cluster, button } = object.userData;
@@ -551,11 +550,10 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeUp(null);
 });
 
-// Two things narrow down the clusters, one at a time: the nav's Filters menu
-// (script.js) and a cluster's "See connections" button.
+// A cluster's "See connections" button narrows down the clusters.
 // Hidden clusters fade out and shown ones fade in, one after another.
-const FILTER_FADE_MS = 350;
-const FILTER_STAGGER_MS = 50; // between one cluster starting and the next
+const CLUSTER_FADE_MS = 350;
+const CLUSTER_STAGGER_MS = 50; // between one cluster starting and the next
 
 const showOnly = (isShown) => {
     const now = performance.now();
@@ -566,8 +564,8 @@ const showOnly = (isShown) => {
         cluster.anim = {
             from: cluster.opacity,
             to: cluster.shown ? 1 : 0,
-            start: now + (reduceMotion ? 0 : i * FILTER_STAGGER_MS),
-            duration: reduceMotion ? 0 : FILTER_FADE_MS,
+            start: now + (reduceMotion ? 0 : i * CLUSTER_STAGGER_MS),
+            duration: reduceMotion ? 0 : CLUSTER_FADE_MS,
         };
     });
     if (closeUpHolder && !closeUpHolder.parent.userData.cluster?.shown) closeUp(null);
@@ -592,16 +590,8 @@ const showConnections = (active) => {
     const keep = active && new Set([active, ...active.related.map((i) => clusters[i])]);
     closeUp(null); // out of the way of the clusters, and before its button's text changes
     markConnections(active);
-    window.dispatchEvent(new CustomEvent("clusterfilterreset")); // unticks the Filters menu
     showOnly((cluster) => !keep || keep.has(cluster));
 };
-
-// Choosing a filter (or none) in the menu leaves the connections view.
-window.addEventListener("clusterfilter", (e) => {
-    const { filter } = e.detail;
-    markConnections(null);
-    showOnly((cluster) => !filter || cluster.filters.includes(filter));
-});
 
 const setClusterOpacity = (cluster, opacity) => {
     cluster.opacity = opacity;
@@ -619,7 +609,7 @@ const setClusterOpacity = (cluster, opacity) => {
 const easeInOut = (t) => t * t * (3 - 2 * t);
 
 // Text labels fade out while the caption stands in for them, and follow their
-// cluster's filter fade. Pill buttons fade out as their text leaves its
+// cluster's fade. Pill buttons fade out as their text leaves its
 // cluster and back in as it returns, and ease towards their
 // hover look (about .35s).
 let hoveredButton = null;
@@ -642,7 +632,7 @@ const updateLabels = () => {
     });
 };
 
-const updateFilterAnimations = (now) => {
+const updateClusterFades = (now) => {
     clusters.forEach((cluster) => {
         const { anim, group } = cluster;
         if (!anim) return;
@@ -874,7 +864,7 @@ renderer.setAnimationLoop(() => {
     }
     controls.update();
     updateCloseUp();
-    updateFilterAnimations(performance.now());
+    updateClusterFades(performance.now());
     updateLabels();
     updateTrail();
     updateCaption();
