@@ -30,6 +30,9 @@
         'assets/css/style.css',
         '@auto',
     ]) ?>
+    <?php if ($fonts = Fonts::stylesheet()): ?>
+        <?= css($fonts) ?>
+    <?php endif ?>
     <noscript>Please turn on JS to navigate this website</noscript>
     <?= js('assets/js/script.js') ?>
 </head>

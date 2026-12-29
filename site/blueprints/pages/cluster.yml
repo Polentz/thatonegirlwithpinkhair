@@ -51,5 +51,20 @@ columns:
             type: blocks
             help: Optional. When filled, a "Read more" button appears among the cluster's images and opens this text in a side panel.
             fieldsets:
-             - text
-             - image
+              text:
+                extends: blocks/text
+                fields:
+                  text:
+                    type: writer
+                    marks:
+                      - bold
+                      - italic
+                      - underline
+                      - strike
+                      - "|"
+                      - font
+                      - "|"
+                      - link
+                      - email
+                      - clear
+              image: blocks/image

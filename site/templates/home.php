@@ -52,7 +52,7 @@ foreach ($shown as $cluster) {
 </ul>
 
 <?php foreach ($readMorePanels as $id => [$title, $text]): ?>
-    <?= snippet('slider', ['id' => $id, 'label' => 'read more', 'title' => $title, 'text' => $text]) ?>
+    <?= snippet('slider', ['id' => $id, 'class' => 'slider-read-more', 'label' => 'read more', 'title' => $title, 'text' => $text]) ?>
 <?php endforeach ?>
 <?= snippet('slider', ['id' => 'info-slider', 'label' => 'info', 'text' => $site->infoText()]) ?>
 <?= snippet('slider', ['id' => 'contact-slider', 'label' => 'contact', 'text' => $site->contactText()]) ?>

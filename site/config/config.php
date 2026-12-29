@@ -3,6 +3,6 @@
 return [
     'debug' => true,
     'panel' => [
-        'css' => 'assets/css/panel.css'
+        'css' => ['assets/fonts/fonts.css', 'assets/css/panel.css']
     ],
 ];

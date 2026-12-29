@@ -413,6 +413,18 @@ h1 a {
     margin-top: 0.5rem;
 }
 
+.slider.slider-read-more a {
+    color: var(--white-color);
+    background: var(--main-color);
+    text-decoration: none;
+}
+
+.slider.slider-read-more a:hover {
+    color: var(--main-color);
+    background: var(--white-color);
+    text-decoration: underline;
+}
+
 .footer {
     width: 100%;
     position: fixed;
