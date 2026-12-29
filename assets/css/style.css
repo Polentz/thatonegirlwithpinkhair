@@ -519,24 +519,17 @@ screen and (max-height: 500px) {
     }
 }
 
-@media screen and (max-width: 720px) {
+@media screen and (max-width: 720px),
+screen and (orientation: landscape) and (max-height: 500px) {
 
     body {
-        font-size: 1rem;
+        font-size: 0.75rem;
     }
 
     .header {
-        -webkit-box-orient: vertical;
-        -webkit-box-direction: normal;
-        -ms-flex-direction: column;
-        flex-direction: column;
         gap: 0.5rem;
         padding: 0.75rem;
-        font-size: 1.25rem;
-    }
-
-    h1 {
-        text-align: center;
+        font-size: 0.75rem;
     }
 
     .nav {
@@ -547,13 +540,17 @@ screen and (max-height: 500px) {
     }
 
     .nav-label {
-        font-size: 1.25rem;
+        font-size: 0.75rem;
     }
 
     .footer {
         gap: 1.25rem;
         padding: 0.75rem;
         padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    .button {
+        font-size: 0.75rem;
     }
 
     .slider {
@@ -576,6 +573,10 @@ screen and (max-height: 500px) {
 
     .closeup-caption {
         max-width: 90vw;
-        font-size: 1rem;
+        font-size: 0.75rem;
+    }
+
+    .closeup-caption.is-text {
+        font-size: 0.75rem;
     }
 }
