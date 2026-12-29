@@ -543,13 +543,21 @@ screen and (orientation: landscape) and (max-height: 500px) {
         font-size: 0.75rem;
     }
 
+    .nav-label.show-all {
+        position: absolute;
+        top: 2rem;
+        right: 0.75rem;
+    }
+
     .footer {
         gap: 1.25rem;
         padding: 0.75rem;
         padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
     }
 
-    .button {
+    .button,
+    .closeup-buttons,
+    .connections-button {
         font-size: 0.75rem;
     }
 
@@ -573,10 +581,10 @@ screen and (orientation: landscape) and (max-height: 500px) {
 
     .closeup-caption {
         max-width: 90vw;
-        font-size: 0.75rem;
+        font-size: 1rem;
     }
 
     .closeup-caption.is-text {
-        font-size: 0.75rem;
+        font-size: 1rem;
     }
 }

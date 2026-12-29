@@ -12,9 +12,13 @@ const TEXT_LINE_HEIGHT = CARD_SIZE * 0.1; // height of one line of cluster text
 const TEXT_MAX_WIDTH = CARD_SIZE * 2;      // cluster text wraps beyond this width
 const CLOSE_UP_DISTANCE = 6;    // how far in front of the camera a clicked card floats
 const CLOSE_UP_SIZE = 0.6;      // share of the screen the close-up card fills
+const CLOSE_UP_SIZE_SHORT = 0.45; // the same on a short screen, to leave room for the caption
 const TEXT_FLIGHT_MS = 900;     // a clicked text coming close, or going back
 const TEXT_SWAP_MS = 150;       // 3D text to HTML text (same as --text-swap in style.css)
 const DRAG_SLOP = 5;            // px of movement that counts as a drag, not a click 5
+
+// A phone held sideways: the same query as in style.css.
+const shortScreen = window.matchMedia("screen and (orientation: landscape) and (max-height: 500px)");
 
 const container = document.querySelector(".universe");
 const data = window.UNIVERSE_CLUSTERS || [];
@@ -124,11 +128,15 @@ const glowMaterial = (() => {
 })();
 
 // Cluster texts wrap at TEXT_MAX_WIDTH, or earlier on a narrow screen, so that
-// up close they fit it. `closeUpFontSize` is the same as .is-text in style.css.
-const closeUpFontSize = () => {
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    return Math.min(2.25 * rem, Math.max(1.5 * rem, window.innerWidth * 0.026));
-};
+// up close they fit it. `closeUpFontSize` is read from .is-text in style.css
+// (media queries included), through a hidden element, so the 3D text arrives
+// at exactly the size of the HTML text that takes its place.
+const fontSizeProbe = document.createElement("div");
+fontSizeProbe.className = "closeup-caption is-text";
+fontSizeProbe.setAttribute("aria-hidden", "true");
+fontSizeProbe.style.visibility = "hidden";
+container.appendChild(fontSizeProbe);
+const closeUpFontSize = () => parseFloat(getComputedStyle(fontSizeProbe).fontSize);
 const textMaxWidth = Math.min(TEXT_MAX_WIDTH,
     (window.innerWidth * 0.88 / closeUpFontSize()) * (TEXT_LINE_HEIGHT / 1.2));
 
@@ -748,6 +756,17 @@ const updateCaption = () => {
     closeUpHolder.localToWorld(captionCorner.set(width / 2, -height / 2, 0));
     captionCorner.project(camera);
     caption.style.maxWidth = `${(captionCorner.x - captionAnchor.x) * window.innerWidth}px`;
+
+    // On a short screen (a phone held sideways) a caption as narrow as a
+    // portrait image runs off the bottom: there, it may widen to take fewer
+    // lines, up to 90% of the screen and never past either edge.
+    const margin = 16;
+    const translateY = 16; // the 1rem the CSS moves it down by
+    if (top + translateY + caption.offsetHeight > window.innerHeight - margin) {
+        const left = (captionAnchor.x + 1) / 2 * window.innerWidth;
+        const roomAcross = 2 * Math.min(left, window.innerWidth - left) - 2 * margin;
+        caption.style.maxWidth = `${Math.min(window.innerWidth * 0.9, roomAcross)}px`;
+    }
 };
 
 const textSpot = new THREE.Vector3();
@@ -807,7 +826,8 @@ const updateCloseUp = () => {
 
             const viewHeight = 2 * CLOSE_UP_DISTANCE * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
             const viewWidth = viewHeight * camera.aspect;
-            const scale = CLOSE_UP_SIZE * Math.min(viewHeight / height, viewWidth / width);
+            const size = shortScreen.matches ? CLOSE_UP_SIZE_SHORT : CLOSE_UP_SIZE;
+            const scale = size * Math.min(viewHeight / height, viewWidth / width);
 
             holder.position.lerp(closeUpSpot, ease);
             holder.scale.lerp(targetScale.setScalar(scale), ease);
